@@ -1,9 +1,10 @@
 """FastAPI routes: /query (+SSE), /upload, /session, /history, /health, /feedback."""
 from __future__ import annotations
-import asyncio, json, time, uuid
+import asyncio, json, os, time, uuid
+from pathlib import Path
 from collections import defaultdict, deque
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from .config import Settings, get_settings
 from .graph import RAGWorkflow
 from .ingestion import ingest_file
@@ -52,6 +53,11 @@ def _owned_session(request: Request, session_id: str, claims: dict) -> dict:
 
 @router.get("/")
 async def root(request: Request):
+    # All-in-one: serve the frontend UI at / when a static export is present.
+    frontend_dir = os.getenv("FRONTEND_DIR", "")
+    index = Path(frontend_dir) / "index.html" if frontend_dir else None
+    if index is not None and index.is_file():
+        return FileResponse(index, media_type="text/html")
     s = _services(request)["settings"]
     return {"service": s.app_name, "version": s.app_version,
             "description": "Advanced RAG assistant demo for Saudi Awwal Bank (SAB). "
