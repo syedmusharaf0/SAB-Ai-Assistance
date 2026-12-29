@@ -1,0 +1,19 @@
+# Core runtime (Python 3.12). Heavy ML deps are in requirements-ml.txt so the
+# API can boot/report health on small instances; install both for full
+# dense embeddings + Docling + FlashRank in production.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+python-multipart==0.0.20
+PyJWT==2.10.1
+httpx==0.28.1
+redis==5.2.1
+qdrant-client==1.13.2
+langchain-core==0.3.28
+langchain-text-splitters==0.3.5
+langchain-groq==0.2.2
+langgraph==0.2.62
+langgraph-checkpoint-sqlite==2.0.3
+rank-bm25==0.2.2
+PyMuPDF==1.25.1
