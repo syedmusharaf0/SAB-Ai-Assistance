@@ -1,0 +1,73 @@
+# Render Blueprint — SAB Advanced RAG (independent demonstration)
+# Docs: https://render.com/docs/blueprint-spec
+# After creating the blueprint, set secret env vars in the Render dashboard:
+#   GROQ_API_KEY, QDRANT_URL, QDRANT_API_KEY, ADMIN_API_KEY (API service)
+#   NEXT_PUBLIC_API_URL=https://sab-rag-api.onrender.com (web service, before build)
+services:
+  - type: web
+    name: sab-rag-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Lightweight mode (BM25 + Groq + Qdrant Cloud) fits small instances.
+    # For in-container bge-m3/Docling/FlashRank set INSTALL_ML=true and
+    # upgrade to an instance with >=4 GB RAM.
+    dockerCommand: sh -c "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: EMBEDDING_MODEL
+        value: BAAI/bge-m3
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: QDRANT_COLLECTION
+        value: sab_knowledge
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: sab-rag-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_API_KEY
+        sync: false
+      - key: ALLOW_ANONYMOUS
+        value: "true"
+      - key: CORS_ORIGINS
+        value: https://sab-rag-web.onrender.com
+      - key: SEED_CHUNKS_PATH
+        value: /app/data/SAB_RAG_Chunks.jsonl
+      - key: AUTO_SEED
+        value: "true"
+
+  - type: web
+    name: sab-rag-web
+    runtime: node
+    rootDir: frontend
+    plan: starter
+    region: frankfurt
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # Inlined into the client bundle at build time — set to the API URL
+      # (e.g. https://sab-rag-api.onrender.com) BEFORE first build/redeploy.
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+
+  - type: keyvalue
+    name: sab-rag-redis
+    plan: starter
+    region: frankfurt
+    ipAllowList: []
