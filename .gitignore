@@ -1,0 +1,19 @@
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.local
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.next/
+*.db
+eval/report.json
+.DS_Store
+
+# Local design artifacts (binary screenshots/mockups)
+screenshots/
+screenshots-option-a/
+design-options/
+.site-preview/
