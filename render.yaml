@@ -13,7 +13,7 @@ services:
     # For in-container bge-m3/Docling/FlashRank set INSTALL_ML=true and
     # upgrade to an instance with >=4 GB RAM.
     dockerCommand: sh -c "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"
-    plan: starter
+    plan: free
     region: frankfurt
     healthCheckPath: /health
     envVars:
@@ -53,7 +53,7 @@ services:
     name: sab-rag-web
     runtime: node
     rootDir: frontend
-    plan: starter
+    plan: free
     region: frankfurt
     buildCommand: npm install && npm run build
     startCommand: npm start
@@ -68,6 +68,6 @@ services:
 
   - type: keyvalue
     name: sab-rag-redis
-    plan: starter
+    plan: free
     region: frankfurt
     ipAllowList: []
