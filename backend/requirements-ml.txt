@@ -1,0 +1,11 @@
+# Heavy ML stack — needs several GB RAM/disk (bge-m3 ~2.3GB weights, torch,
+# Docling models, FlashRank). Use a Render instance with >=4GB RAM (prefer
+# 8GB) or host embeddings/reranking separately. Install AFTER requirements.txt.
+-r requirements.txt
+torch==2.5.1
+sentence-transformers==3.3.1
+langchain-huggingface==0.1.2
+transformers==4.47.1
+flashrank==0.2.10
+fastembed==0.4.2
+docling==2.15.1
