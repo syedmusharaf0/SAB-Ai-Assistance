@@ -90,19 +90,16 @@ class RAGWorkflow:
             for (name, _), (nxt, _) in zip(nodes, nodes[1:]):
                 builder.add_edge(name, nxt)
             builder.add_edge(nodes[-1][0], END)
+            # NOTE: the sync SqliteSaver does not support ainvoke(); use the
+            # async-compatible MemorySaver. Durable conversation history is
+            # kept in the session store (Redis/SQLite), not the checkpointer.
             checkpointer = None
             try:
-                from langgraph.checkpoint.sqlite import SqliteSaver
-                import sqlite3
-                checkpointer = SqliteSaver(sqlite3.connect(":memory:", check_same_thread=False))
-                self.workflow_mode = "langgraph+sqlite-checkpointer"
+                from langgraph.checkpoint.memory import MemorySaver
+                checkpointer = MemorySaver()
+                self.workflow_mode = "langgraph+memory-checkpointer"
             except Exception:
-                try:
-                    from langgraph.checkpoint.memory import MemorySaver
-                    checkpointer = MemorySaver()
-                    self.workflow_mode = "langgraph+memory-checkpointer"
-                except Exception:
-                    self.workflow_mode = "langgraph"
+                self.workflow_mode = "langgraph"
             self._graph = builder.compile(checkpointer=checkpointer) if checkpointer else builder.compile()
         except Exception as exc:
             logger.warning("langgraph unavailable, sequential workflow: %s", exc)
