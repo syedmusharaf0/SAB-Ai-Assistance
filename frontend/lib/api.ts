@@ -1,6 +1,9 @@
 import type { Language } from "./i18n";
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+// All-in-one deployment: frontend and API share one origin, so the API
+// base is empty (relative /health, /query, ...). Set NEXT_PUBLIC_API_URL
+// only when the API runs on a different origin.
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
 export interface Citation {
   title: string;

@@ -1,10 +1,12 @@
 """FastAPI application factory: middleware, CORS, errors, service wiring."""
 from __future__ import annotations
-import time, uuid
+import os, time, uuid
+from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from .cache import AnswerCache
 from .config import Settings, get_settings
 from .embeddings import Embedder
@@ -78,6 +80,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                             content={"detail": "Internal server error. Please retry shortly."})
 
     app.include_router(router)
+
+    # All-in-one deployment: serve the exported Next.js frontend from the
+    # same container/process when FRONTEND_DIR points at the static export.
+    frontend_dir = os.getenv("FRONTEND_DIR", "")
+    if frontend_dir and Path(frontend_dir).is_dir():
+        app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
     return app
 
 
