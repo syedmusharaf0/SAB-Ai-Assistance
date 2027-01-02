@@ -165,8 +165,7 @@ export default function HomePage() {
       ]);
       const controller = new AbortController();
       abortRef.current = controller;
-      try {
-        const session = await ensureSession();
+      const attempt = async (session: SessionSummary) => {
         await queryStream(
           session.session_id,
           session.access_token,
@@ -199,6 +198,26 @@ export default function HomePage() {
           controller.signal,
           segOverride ?? segment
         );
+      };
+      try {
+        let session = await ensureSession();
+        try {
+          await attempt(session);
+        } catch (err: any) {
+          // Stale session (server restarted / Redis cleared): drop it,
+          // create a fresh session and retry once transparently.
+          const stale = err instanceof ApiError &&
+            (err.status === 404 || err.status === 401 || /session not found/i.test(err.message));
+          if (!stale) throw err;
+          setSessions((prev) => prev.filter((x) => x.session_id !== session.session_id));
+          localStorage.removeItem(messagesKey(session.session_id));
+          setActive(null);
+          const created = await createSession(language);
+          session = { session_id: created.session_id, access_token: created.access_token,
+                      title: t.untitled, language, updated_at: Date.now() };
+          upsertSession(session);
+          await attempt(session);
+        }
         setHealthy(true);
         // Title the conversation after its first question.
         setSessions((prev) =>
@@ -230,7 +249,7 @@ export default function HomePage() {
         abortRef.current = null;
       }
     },
-    [ensureSession, language, segment, t]
+    [ensureSession, language, segment, t, upsertSession]
   );
 
   const handleSend = useCallback(() => {
