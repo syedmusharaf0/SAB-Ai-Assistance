@@ -105,7 +105,18 @@ except Exception:  # pragma: no cover - fallback when pydantic-settings missing
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    # Accept common alias env names (e.g. QDRANT_Cluster_Endpoint from the
+    # Qdrant Cloud dashboard) so a naming variant never silently disables
+    # Qdrant storage.
+    if not settings.qdrant_url:
+        settings.qdrant_url = (os.getenv("QDRANT_Cluster_Endpoint", "")
+                               or os.getenv("QDRANT_CLUSTER_ENDPOINT", "")
+                               or os.getenv("QDRANT_ENDPOINT", ""))
+    if not settings.qdrant_api_key:
+        settings.qdrant_api_key = (os.getenv("QDRANT_API_Key", "")
+                                   or os.getenv("QDRANT_APIKEY", ""))
+    return settings
 
 
 FALLBACK_ANSWER_EN = (
