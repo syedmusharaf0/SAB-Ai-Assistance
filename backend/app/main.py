@@ -21,8 +21,7 @@ from .vectorstore import VectorStore
 
 
 def build_services(settings: Settings) -> dict:
-    embedder = Embedder(settings.embedding_model, settings.embedding_device,
-                        settings.embedding_batch_size)
+    embedder = Embedder(settings)
     store = VectorStore(settings, embedder)
     sessions = SessionStore(settings.redis_url, settings.session_db_path)
     cache = AnswerCache(settings.redis_url, settings.cache_ttl_seconds)
@@ -40,7 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        if settings.auto_seed and app.state.services["store"].count() == 0:
+        if settings.auto_seed:
             try:
                 seed_store(app.state.services["store"], settings)
             except Exception as exc:
@@ -53,7 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
     app.state.services = build_services(settings)
-    if settings.auto_seed and app.state.services["store"].count() == 0:
+    if settings.auto_seed:
         try:
             seed_store(app.state.services["store"], settings)
         except Exception as exc:

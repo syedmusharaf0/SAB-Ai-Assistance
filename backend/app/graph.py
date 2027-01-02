@@ -31,6 +31,7 @@ class RAGState(TypedDict, total=False):
     user_id: str
     query: str
     language: str
+    segment: str
     history: list[dict]
     rewritten_query: str
     cached_answer: Optional[dict]
@@ -106,10 +107,10 @@ class RAGWorkflow:
             self._graph = None
             self.workflow_mode = "sequential-fallback"
 
-    async def run(self, session_id: str, user_id: str, query: str, language: str) -> dict[str, Any]:
+    async def run(self, session_id: str, user_id: str, query: str, language: str, segment: str = "personal") -> dict[str, Any]:
         state: RAGState = {
             "session_id": session_id, "user_id": user_id, "query": query,
-            "language": language, "history": [], "citations": [], "grounded": False,
+            "language": language, "segment": segment, "history": [], "citations": [], "grounded": False,
             "cached_answer": None, "blocked": False, "started_at": time.time(),
             "retrieval_mode": self.store.mode, "generation_mode": self.llm.mode,
         }
@@ -143,7 +144,7 @@ class RAGWorkflow:
     async def _input_guardrails(self, state: RAGState) -> dict:
         if state.get("blocked"):
             return {}
-        history = self.sessions.history(state["session_id"], limit=6)
+        history = self.sessions.history(state["session_id"], limit=self.settings.memory_window * 2)
         result = check_input(state["query"], has_history=bool(history))
         if not result.allowed:
             msg = result.message_ar if state["language"] == "ar" else result.message_en
@@ -160,13 +161,17 @@ class RAGWorkflow:
     async def _load_memory(self, state: RAGState) -> dict:
         if state.get("history"):
             return {}
-        return {"history": self.sessions.history(state["session_id"], limit=10)}
+        return {"history": self.sessions.history(state["session_id"], limit=self.settings.memory_window * 2)}
 
     async def _rewrite_query(self, state: RAGState) -> dict:
         if state.get("blocked"):
             return {}
         rewritten = await self.llm.rewrite_query(state["query"], state.get("history", []))
-        return {"rewritten_query": rewritten or expand_query(state["query"])}
+        base = rewritten or expand_query(state["query"])
+        segment = state.get("segment", "personal")
+        if segment and segment != "personal" and segment.lower() not in base.lower():
+            base = f"SAB {segment} {base}"
+        return {"rewritten_query": base}
 
     async def _cache_lookup(self, state: RAGState) -> dict:
         if state.get("blocked"):

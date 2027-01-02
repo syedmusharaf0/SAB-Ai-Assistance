@@ -145,14 +145,15 @@ export async function queryStream(
   query: string,
   language: Language,
   callbacks: QueryCallbacks,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  segment?: string
 ): Promise<void> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}/query`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...authHeaders(token) },
-      body: JSON.stringify({ session_id: sessionId, query, language, stream: true }),
+      body: JSON.stringify({ session_id: sessionId, query, language, stream: true, ...(segment ? { segment } : {}) }),
       signal,
     });
   } catch (err: any) {

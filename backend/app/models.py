@@ -47,6 +47,7 @@ class QueryRequest(BaseModel):
     message: Optional[str] = Field(default=None, max_length=4000)
     language: Literal["en", "ar"] = "en"
     stream: bool = False
+    segment: str = "personal"  # personal|sme|corporate|private|invest|about
 
     @property
     def text(self) -> str:

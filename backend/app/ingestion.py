@@ -100,8 +100,25 @@ def seed_store(store: VectorStore, settings: Settings) -> int:
     for candidate in candidates:
         if candidate and os.path.exists(candidate):
             chunks = load_seed_chunks(candidate)
-            count = store.upsert(chunks, embed=settings.embed_on_seed)
-            logger.info("seeded %d chunks from %s (mode=%s)", count, candidate, store.mode)
+            # Segment chunks (SME/Corporate/Private/Invest/About) live beside
+            # the main seed file and are seeded into the same Qdrant collection.
+            seg_path = os.path.join(os.path.dirname(os.path.abspath(candidate)),
+                                    "SAB_Segments_Chunks.jsonl")
+            if os.path.exists(seg_path):
+                seg_chunks = load_seed_chunks(seg_path)
+                known = {c.id for c in chunks}
+                chunks += [c for c in seg_chunks if c.id not in known]
+                logger.info("seed includes %d segment chunks", len(seg_chunks))
+            # Only embed/upsert chunks not already in the store/Qdrant, so
+            # restarts don't re-embed everything but new segment data lands.
+            missing = [c for c in chunks if c.id not in store.chunks]
+            if missing:
+                count = store.upsert(missing, embed=settings.embed_on_seed)
+            else:
+                # Still register payloads for BM25 when Qdrant was empty.
+                count = store.upsert(chunks, embed=False) if store.count() == 0 else 0
+            logger.info("seeded %d new chunks from %s (mode=%s, total=%d)",
+                        count, candidate, store.mode, store.count())
             return count
     logger.warning("seed chunks not found (looked in %s)", candidates)
     return 0

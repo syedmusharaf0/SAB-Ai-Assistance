@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Composer from "@/components/Composer";
+import FloatingChat from "@/components/FloatingChat";
+import Header from "@/components/Header";
+import SegmentPage from "@/components/SegmentPage";
+import { segmentById, type Product, type Segment, type View } from "@/lib/content";
 import MessageBubble from "@/components/MessageBubble";
 import Sidebar, { type SessionSummary } from "@/components/Sidebar";
 import Welcome from "@/components/Welcome";
@@ -16,7 +20,6 @@ import {
   type ChatMessage,
 } from "@/lib/api";
 import { STRINGS, type Language } from "@/lib/i18n";
-import { SAB_LOGO } from "@/lib/logo";
 
 const SESSIONS_KEY = "sab.sessions.v1";
 const LANG_KEY = "sab.lang.v1";
@@ -59,6 +62,8 @@ export default function HomePage() {
   const [healthy, setHealthy] = useState<boolean | null>(null);
   const [error, setError] = useState<{ message: string; retryQuery?: string } | null>(null);
   const [feedback, setFeedback] = useState<Record<string, 1 | -1>>({});
+  const [view, setView] = useState<View>("personal");
+  const [segment, setSegment] = useState<Segment>("personal");
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const hydratedRef = useRef(false);
@@ -149,7 +154,7 @@ export default function HomePage() {
   }, [active, language, t.untitled, upsertSession]);
 
   const runQuery = useCallback(
-    async (query: string, appendUser: boolean) => {
+    async (query: string, appendUser: boolean, segOverride?: Segment) => {
       const assistantId = uid();
       setBusy(true);
       setError(null);
@@ -191,7 +196,8 @@ export default function HomePage() {
                 )
               ),
           },
-          controller.signal
+          controller.signal,
+          segOverride ?? segment
         );
         setHealthy(true);
         // Title the conversation after its first question.
@@ -224,7 +230,7 @@ export default function HomePage() {
         abortRef.current = null;
       }
     },
-    [ensureSession, language, t]
+    [ensureSession, language, segment, t]
   );
 
   const handleSend = useCallback(() => {
@@ -297,8 +303,35 @@ export default function HomePage() {
     [active]
   );
 
+  const navigate = useCallback((v: View) => {
+    if (v !== "assistant" && v !== "about" && v !== "security" && v !== "atm" && v !== "prices") {
+      setSegment(v);
+    }
+    setView(v);
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const openAssistant = useCallback((seg: Segment) => {
+    setSegment(seg);
+    setView("assistant");
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const askProduct = useCallback(
+    (seg: Segment, product: Product) => {
+      setSegment(seg);
+      setView("assistant");
+      window.scrollTo({ top: 0 });
+      const q = `${t.askAbout} ${product.name[language]}`;
+      void runQuery(q, true, seg);
+    },
+    [language, runQuery, t.askAbout]
+  );
+
+  const segContent = segmentById(segment);
+
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <Sidebar
         t={t}
         sessions={sessions}
@@ -311,81 +344,41 @@ export default function HomePage() {
         onClearAll={handleClearAll}
       />
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        {/* Header — Option A: official SAB website identity (red / white / black) */}
-        <header className="bg-white">
-          <div className="mx-auto flex w-full max-w-[1440px] items-center gap-3 px-3 pt-3 sm:gap-6 sm:px-6 lg:px-11">
-            <button
-              onClick={() => setSidebarOpen(true)}
-              aria-label={t.openSidebar}
-              className="rounded-lg p-2 text-navy-900 hover:bg-sand focus:outline-none focus-visible:ring-2 focus-visible:ring-sab"
-            >
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
-              </svg>
-            </button>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={SAB_LOGO} alt="SAB — Saudi Awwal Bank (الأول)" className="h-10 w-auto shrink-0 sm:h-[54px]" />
-            <nav aria-label="SAB" className="ms-2 hidden items-center gap-7 text-[15px] text-navy-900 xl:flex">
-              <a href="https://www.sab.com/en/personal/" target="_blank" rel="noreferrer" aria-current="page" className="border-b-[3px] border-sab pb-5 font-bold">{t.navPersonal}</a>
-              <a href="https://www.sab.com/en/sme/" target="_blank" rel="noreferrer" className="pb-5 hover:text-sab">{t.navSme}</a>
-              <a href="https://www.sab.com/en/corporate/" target="_blank" rel="noreferrer" className="pb-5 hover:text-sab">{t.navCorporate}</a>
-              <a href="https://www.sab.com/en/private/" target="_blank" rel="noreferrer" className="pb-5 hover:text-sab">{t.navPrivate}</a>
-              <a href="https://www.sab.com/en/about-us/" target="_blank" rel="noreferrer" className="pb-5 hover:text-sab">{t.navAbout}</a>
-              <a href="https://www.sab.com/en/sab-invest/" target="_blank" rel="noreferrer" className="pb-5 hover:text-sab">{t.navInvest}</a>
-            </nav>
-            <div className="ms-auto flex items-center gap-2 pb-3 sm:gap-3">
-              <span
-                role="status"
-                title={healthy === null ? t.checking : healthy ? t.online : t.offline}
-                className="hidden items-center gap-1.5 text-xs font-medium text-slate-600 md:flex"
-              >
-                <span
-                  aria-hidden
-                  className={`h-2 w-2 rounded-full ${healthy === null ? "animate-pulse bg-amber-400" : healthy ? "bg-emerald-500" : "bg-red-500"}`}
-                />
-                {healthy === null ? t.checking : healthy ? t.online : t.offline}
-              </span>
-              <button
-                onClick={handleNew}
-                className="hidden rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-navy-900 transition hover:border-sab hover:text-sab focus:outline-none focus-visible:ring-2 focus-visible:ring-sab sm:block"
-              >
-                + {t.newChat}
-              </button>
-              <button
-                onClick={() => setLanguage((l) => (l === "en" ? "ar" : "en"))}
-                aria-label={language === "en" ? "Switch to Arabic" : "Switch to English"}
-                className="rounded-lg px-2 py-2 text-[15px] font-semibold text-navy-900 transition hover:text-sab focus:outline-none focus-visible:ring-2 focus-visible:ring-sab"
-              >
-                {t.language}
-              </button>
-              <a
-                href="https://www.sab.com/"
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-lg bg-sab px-4 py-2.5 text-sm font-bold text-white transition hover:bg-sab-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-sab focus-visible:ring-offset-2 sm:px-6"
-              >
-                {t.login}
-              </a>
-            </div>
-          </div>
-          <div className="border-y border-slate-200 bg-[#fafafa]">
-            <div className="mx-auto flex w-full max-w-[1440px] items-center gap-6 overflow-x-auto whitespace-nowrap px-3 py-2.5 text-[13px] text-slate-700 sm:px-6 lg:px-11">
-              <a href="https://www.sab.com/en/personal/" target="_blank" rel="noreferrer" className="hover:text-sab">{t.securityCenter}</a>
-              <a href="https://www.sab.com/en/personal/" target="_blank" rel="noreferrer" className="hover:text-sab">{t.atmBranches}</a>
-              <a href="https://www.sab.com/en/personal/" target="_blank" rel="noreferrer" className="hidden hover:text-sab sm:inline">{t.prices}</a>
-              <span className="ms-auto hidden text-[11px] font-medium text-slate-500 lg:inline">{t.demoBadge}</span>
-            </div>
-          </div>
-          <p className="bg-sab-light px-4 py-1.5 text-center text-[11px] font-medium text-navy-800 lg:hidden">
-            {t.demoBadge}
-          </p>
-        </header>
+      <Header
+        t={t}
+        language={language}
+        view={view}
+        healthy={healthy}
+        onNavigate={navigate}
+        onToggleLanguage={() => setLanguage((l) => (l === "en" ? "ar" : "en"))}
+        onOpenHistory={() => setSidebarOpen(true)}
+        onNewChat={() => { handleNew(); setView("assistant"); }}
+      />
 
+      {view !== "assistant" ? (
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <SegmentPage
+            t={t}
+            language={language}
+            view={view}
+            onAskProduct={askProduct}
+            onOpenAssistant={openAssistant}
+            onNavigate={navigate}
+          />
+        </main>
+      ) : (
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="border-b border-slate-100 bg-white">
+          <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-3 py-2.5 sm:px-4">
+            <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-sab" />
+            <p className="text-sm font-bold text-navy-900">{segContent.assistantName[language]}</p>
+            <span className="text-xs text-slate-500">{segContent.nav[language]}</span>
+          </div>
+        </div>
         {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto" aria-live="polite">
           {messages.length === 0 ? (
-            <Welcome t={t} />
+            <Welcome t={t} title={segContent.assistantName[language]} />
           ) : (
             <div className="mx-auto w-full max-w-3xl space-y-5 px-3 py-6 sm:px-4">
               {messages.map((m) => (
@@ -426,6 +419,18 @@ export default function HomePage() {
         <Composer t={t} value={input} busy={busy} onChange={setInput} onSend={handleSend} onStop={() => abortRef.current?.abort()} />
         <footer className="px-4 pb-3 text-center text-[11px] leading-relaxed text-slate-500">{t.footer}</footer>
       </main>
+      )}
+
+      {view !== "assistant" && (
+        <FloatingChat
+          t={t}
+          assistantName={segContent.assistantName[language]}
+          messages={messages}
+          busy={busy}
+          onSend={(q) => void runQuery(q, true)}
+          onExpand={() => setView("assistant")}
+        />
+      )}
     </div>
   );
 }

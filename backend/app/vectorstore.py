@@ -75,6 +75,7 @@ class VectorStore:
         self.collection_version = 1
         self.qdrant = None
         self.qdrant_error: Optional[str] = None
+        self._qdrant_points = 0
         self._init_qdrant()
 
     # -- Qdrant ---------------------------------------------------------
@@ -89,18 +90,59 @@ class VectorStore:
             else:
                 self.qdrant = QdrantClient(path=self.settings.qdrant_local_path)
             logger.info("qdrant client ready")
+            self._load_from_qdrant()
         except Exception as exc:
             self.qdrant_error = f"{type(exc).__name__}: {exc}"
             logger.warning("qdrant unavailable, in-memory store: %s", self.qdrant_error)
             self.qdrant = None
 
+    def _load_from_qdrant(self) -> None:
+        """Load existing Qdrant points (payloads) so BM25 + counts survive
+        restarts; dense search itself runs in Qdrant."""
+        try:
+            name = self.settings.qdrant_collection
+            if not self.qdrant.collection_exists(name):
+                return
+            offset = None
+            loaded = 0
+            while True:
+                points, offset = self.qdrant.scroll(
+                    collection_name=name, limit=256, offset=offset,
+                    with_payload=True, with_vectors=False)
+                for pt in points:
+                    p = pt.payload or {}
+                    cid = p.get("chunk_id", str(pt.id))
+                    self.chunks[cid] = Chunk(
+                        id=cid, text=p.get("text", ""), title=p.get("title", ""),
+                        source_urls=p.get("source_urls", []),
+                        as_of=p.get("as_of", ""), language=p.get("language", "en"),
+                        contains_unverified_or_gap=bool(p.get("contains_unverified_or_gap")))
+                    loaded += 1
+                if offset is None:
+                    break
+            if loaded:
+                self.bm25 = BM25Index(list(self.chunks.values()))
+                self._qdrant_points = loaded
+                logger.info("loaded %d chunks from qdrant collection %s", loaded, name)
+        except Exception as exc:
+            self.qdrant_error = f"{type(exc).__name__}: {exc}"
+            logger.warning("qdrant load failed: %s", self.qdrant_error)
+
     def _ensure_collection(self, dim: int) -> None:
         from qdrant_client.models import Distance, VectorParams
         name = self.settings.qdrant_collection
-        if not self.qdrant.collection_exists(name):
-            self.qdrant.create_collection(
-                collection_name=name,
-                vectors_config=VectorParams(size=dim, distance=Distance.COSINE))
+        if self.qdrant.collection_exists(name):
+            info = self.qdrant.get_collection(name)
+            current = info.config.params.vectors.size
+            if current != dim:
+                logger.warning("qdrant collection %s dim %s != %s, recreating",
+                               name, current, dim)
+                self.qdrant.delete_collection(name)
+            else:
+                return
+        self.qdrant.create_collection(
+            collection_name=name,
+            vectors_config=VectorParams(size=dim, distance=Distance.COSINE))
 
     # -- Ingestion ------------------------------------------------------
     def upsert(self, chunks: list[Chunk], embed: bool = False) -> int:
@@ -123,6 +165,7 @@ class VectorStore:
                         points=[PointStruct(
                             id=str(uuid.uuid5(uuid.NAMESPACE_URL, c.id)),
                             vector=c.vector, payload=c.payload()) for c in vec_chunks])
+                    self._qdrant_points = max(self._qdrant_points, len(self.chunks))
                 except Exception as exc:
                     self.qdrant_error = f"{type(exc).__name__}: {exc}"
                     logger.warning("qdrant upsert failed: %s", self.qdrant_error)
@@ -135,7 +178,7 @@ class VectorStore:
     @property
     def mode(self) -> str:
         has_dense = any(c.vector for c in self.chunks.values())
-        if self.qdrant is not None and has_dense:
+        if self.qdrant is not None and (has_dense or self._qdrant_points > 0):
             return "qdrant-dense+bm25"
         if has_dense:
             return "memory-dense+bm25"

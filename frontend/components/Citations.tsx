@@ -28,10 +28,7 @@ export default function Citations({ t, citations }: { t: Strings; citations: Cit
       <ol className="flex flex-wrap gap-2">
         {unique.map((c, i) => (
           <li key={c.url}>
-            <a
-              href={c.url}
-              target="_blank"
-              rel="noopener noreferrer"
+            <span
               title={c.snippet || c.title}
               className="group inline-flex max-w-[280px] items-center gap-2 rounded-full border border-teal-brand/30 bg-teal-light px-3 py-1.5 text-xs font-medium text-navy-800 transition hover:border-teal-brand hover:bg-teal-brand hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-brand"
             >
@@ -39,8 +36,8 @@ export default function Citations({ t, citations }: { t: Strings; citations: Cit
                 {i + 1}
               </span>
               <span className="truncate">{c.title || domain(c.url)}</span>
-              <span className="shrink-0 text-[10px] opacity-60">{domain(c.url)} ↗</span>
-            </a>
+              <span className="shrink-0 text-[10px] opacity-60">{domain(c.url)}</span>
+            </span>
           </li>
         ))}
       </ol>

@@ -114,7 +114,7 @@ async def query(payload: QueryRequest, request: Request,
     if not payload.text:
         raise HTTPException(status_code=422, detail="Provide 'query' or 'message'.")
     workflow: RAGWorkflow = svc["workflow"]
-    result = await workflow.run(payload.session_id, claims["sub"], payload.text, payload.language)
+    result = await workflow.run(payload.session_id, claims["sub"], payload.text, payload.language, payload.segment)
     if payload.stream:
         async def events():
             try:

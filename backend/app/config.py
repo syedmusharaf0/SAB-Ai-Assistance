@@ -21,10 +21,13 @@ try:
         groq_temperature: float = 0.1
         groq_max_tokens: int = 1024
         # Embeddings
-        embedding_model: str = "BAAI/bge-m3"
+        embedding_provider: str = "gemini"  # gemini | local (bge-m3)
+        embedding_model: str = "gemini-embedding-001"
         embedding_device: str = "cpu"
         embedding_batch_size: int = 16
-        embed_on_seed: bool = False
+        embedding_dim: int = 768
+        gemini_api_key: str = ""
+        embed_on_seed: bool = True
         # Qdrant
         qdrant_url: str = ""
         qdrant_api_key: str = ""
@@ -46,6 +49,7 @@ try:
         rerank_top_k: int = 5
         rrf_k: int = 60
         relevance_threshold: float = 0.08
+        memory_window: int = 8  # previous exchanges remembered
         # Misc
         cors_origins: str = "http://localhost:3000"
         rate_limit_per_minute: int = 60
@@ -67,10 +71,13 @@ except Exception:  # pragma: no cover - fallback when pydantic-settings missing
         groq_model: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
         groq_temperature: float = float(os.getenv("GROQ_TEMPERATURE", "0.1"))
         groq_max_tokens: int = int(os.getenv("GROQ_MAX_TOKENS", "1024"))
-        embedding_model: str = os.getenv("EMBEDDING_MODEL", "BAAI/bge-m3")
+        embedding_provider: str = os.getenv("EMBEDDING_PROVIDER", "gemini")
+        embedding_model: str = os.getenv("EMBEDDING_MODEL", "gemini-embedding-001")
         embedding_device: str = os.getenv("EMBEDDING_DEVICE", "cpu")
         embedding_batch_size: int = int(os.getenv("EMBEDDING_BATCH_SIZE", "16"))
-        embed_on_seed: bool = _b(os.getenv("EMBED_ON_SEED", ""), False)
+        embedding_dim: int = int(os.getenv("EMBEDDING_DIM", "768"))
+        gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
+        embed_on_seed: bool = _b(os.getenv("EMBED_ON_SEED", ""), True)
         qdrant_url: str = os.getenv("QDRANT_URL", "")
         qdrant_api_key: str = os.getenv("QDRANT_API_KEY", "")
         qdrant_local_path: str = os.getenv("QDRANT_LOCAL_PATH", "")
@@ -88,6 +95,7 @@ except Exception:  # pragma: no cover - fallback when pydantic-settings missing
         rerank_top_k: int = int(os.getenv("RERANK_TOP_K", "5"))
         rrf_k: int = int(os.getenv("RRF_K", "60"))
         relevance_threshold: float = float(os.getenv("RELEVANCE_THRESHOLD", "0.08"))
+        memory_window: int = int(os.getenv("MEMORY_WINDOW", "8"))
         cors_origins: str = os.getenv("CORS_ORIGINS", "http://localhost:3000")
         rate_limit_per_minute: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "60"))
         auto_seed: bool = _b(os.getenv("AUTO_SEED", ""), True)

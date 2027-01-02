@@ -2,7 +2,7 @@
 # ONE Docker service: frontend + backend + Redis in a single container.
 # After creating the blueprint, set secret env vars in the Render dashboard
 # (service sab-rag -> Environment):
-#   GROQ_API_KEY, QDRANT_URL, QDRANT_API_KEY, ADMIN_API_KEY
+#   GROQ_API_KEY, GEMINI_API_KEY, QDRANT_URL, QDRANT_API_KEY, ADMIN_API_KEY
 services:
   - type: web
     name: sab-rag
@@ -19,8 +19,16 @@ services:
         sync: false
       - key: GROQ_MODEL
         value: llama-3.3-70b-versatile
+      - key: EMBEDDING_PROVIDER
+        value: gemini
       - key: EMBEDDING_MODEL
-        value: BAAI/bge-m3
+        value: gemini-embedding-001
+      - key: EMBEDDING_DIM
+        value: "768"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: EMBED_ON_SEED
+        value: "true"
       - key: QDRANT_URL
         sync: false
       - key: QDRANT_API_KEY

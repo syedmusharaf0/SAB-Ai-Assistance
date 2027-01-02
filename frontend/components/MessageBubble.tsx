@@ -51,10 +51,10 @@ function MessageBubble({ t, message, feedback, onFeedback }: Props) {
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
-                a: ({ href, children }) => (
-                  <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-teal-dark underline decoration-teal-brand/40 underline-offset-2 hover:decoration-teal-brand">
+                a: ({ children }) => (
+                  <span className="font-medium text-teal-dark underline decoration-teal-brand/40 underline-offset-2">
                     {children}
-                  </a>
+                  </span>
                 ),
                 table: ({ children }) => (
                   <div className="my-3 overflow-x-auto rounded-lg border border-navy-900/10">
