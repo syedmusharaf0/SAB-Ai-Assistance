@@ -200,7 +200,7 @@ export async function queryStream(
     }
     // Tolerate backends that put the type inside the JSON payload.
     const type = data.type || data.event || event;
-    if (type === "token" && typeof data.text === "string") callbacks.onToken(data.text);
+    if (type === "token" && typeof (data.text ?? data.token) === "string") callbacks.onToken(data.text ?? data.token);
     else if (type === "citations" && Array.isArray(data.citations)) callbacks.onCitations(data.citations);
     else if (type === "done") {
       sawDone = true;

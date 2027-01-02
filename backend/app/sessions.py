@@ -17,7 +17,7 @@ class SessionStore:
             try:
                 import redis
                 self._redis = redis.Redis.from_url(redis_url, decode_responses=True,
-                                                   socket_connect_timeout=2)
+                                                   socket_connect_timeout=2, socket_timeout=3, retry_on_timeout=False)
                 self._redis.ping()
             except Exception as exc:
                 self.redis_error = f"{type(exc).__name__}: {exc}"

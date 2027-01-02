@@ -123,7 +123,7 @@ async def query(payload: QueryRequest, request: Request,
                     await asyncio.sleep(0)
                 yield f"event: citations\ndata: {json.dumps({'citations': result['citations']}, ensure_ascii=False)}\n\n"
                 yield ("event: done\ndata: " + json.dumps(
-                    {k: result[k] for k in ("session_id", "language", "grounded",
+                    {k: result[k] for k in ("session_id", "language", "answer", "grounded",
                                             "latency_ms", "cached", "message_id",
                                             "retrieval_mode", "generation_mode")},
                     ensure_ascii=False) + "\n\n")
